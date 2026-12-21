@@ -61,6 +61,7 @@ describe("summarizeImport", () => {
 describe("rejectionMessage", () => {
   test("maps known reasons and falls back for unknown ones", () => {
     expect(rejectionMessage("drmProtected")).toBe("不支持带 DRM 加密的 EPUB");
+    expect(rejectionMessage("invalidTxt")).toBe("TXT 文件为空或不是有效的文本文件");
     expect(rejectionMessage("mystery")).toBe("导入失败");
   });
 

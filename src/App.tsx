@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EpubReader } from "./components/EpubReader";
 import { LibraryView } from "./components/LibraryView";
 import { PdfReader } from "./components/PdfReader";
+import { TxtReader } from "./components/TxtReader";
 import {
   importBooks,
   listBooks,
@@ -146,8 +147,10 @@ export default function App() {
       {openingBook ? (
         openingBook.format === "epub" ? (
           <EpubReader book={openingBook} onBack={handleBackFromReader} />
-        ) : (
+        ) : openingBook.format === "pdf" ? (
           <PdfReader book={openingBook} onBack={handleBackFromReader} />
+        ) : (
+          <TxtReader book={openingBook} onBack={handleBackFromReader} />
         )
       ) : (
         <LibraryView

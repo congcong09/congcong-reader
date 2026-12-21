@@ -44,7 +44,7 @@ export function LibraryView({
           <div className="flex h-full min-h-[320px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-stone-300 bg-white/60 px-6 text-center">
             <p className="text-base font-medium text-stone-700">书库还是空的</p>
             <p className="mt-2 max-w-sm text-sm text-stone-500">
-              点击右上角「导入书籍」，或把 EPUB、PDF 文件拖到这个窗口里。
+              点击右上角「导入书籍」，或把 EPUB、PDF、TXT 文件拖到这个窗口里。
             </p>
             <button
               type="button"

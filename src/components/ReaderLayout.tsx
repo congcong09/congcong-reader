@@ -11,6 +11,7 @@ interface ReaderLayoutProps {
   percent: number;
   controls?: ReactNode;
   children: ReactNode;
+  showToc?: boolean;
 }
 
 export function ReaderLayout({
@@ -23,6 +24,7 @@ export function ReaderLayout({
   percent,
   controls,
   children,
+  showToc = true,
 }: ReaderLayoutProps) {
   return (
     <div className="flex h-full flex-col bg-stone-100 text-stone-900">
@@ -41,17 +43,19 @@ export function ReaderLayout({
         <span className="w-12 text-right text-xs tabular-nums text-stone-500">
           {percent}%
         </span>
-        <button
-          type="button"
-          onClick={onToggleToc}
-          className={`rounded-md px-2.5 py-1.5 text-sm font-medium ${
-            tocOpen
-              ? "bg-stone-900 text-white"
-              : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
-          }`}
-        >
-          目录
-        </button>
+        {showToc && (
+          <button
+            type="button"
+            onClick={onToggleToc}
+            className={`rounded-md px-2.5 py-1.5 text-sm font-medium ${
+              tocOpen
+                ? "bg-stone-900 text-white"
+                : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+            }`}
+          >
+            目录
+          </button>
+        )}
       </header>
       <div className="flex min-h-0 flex-1">
         {tocOpen && (

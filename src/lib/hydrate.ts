@@ -70,6 +70,7 @@ async function hydratePdf(book: Book, bytes: Uint8Array) {
 }
 
 export async function hydrateBookMetadata(book: Book): Promise<Book> {
+  if (book.format === "txt") return book;
   try {
     const bytes = await readBookBytes(book);
     const metadata =

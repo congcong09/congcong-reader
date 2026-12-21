@@ -1,4 +1,4 @@
-export type BookFormat = "epub" | "pdf";
+export type BookFormat = "epub" | "pdf" | "txt";
 
 export type RejectionReason =
   | "unsupportedFormat"
@@ -6,6 +6,7 @@ export type RejectionReason =
   | "drmProtected"
   | "invalidPdf"
   | "encryptedPdf"
+  | "invalidTxt"
   | "readFailed";
 
 export interface Book {

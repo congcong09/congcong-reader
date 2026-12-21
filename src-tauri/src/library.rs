@@ -25,12 +25,15 @@ pub enum LibraryError {
     Io(#[from] std::io::Error),
     #[error("invalid cover image: {0}")]
     InvalidCover(String),
+    #[error("invalid text file: {0}")]
+    InvalidText(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BookFormat {
     Epub,
     Pdf,
+    Txt,
 }
 
 impl BookFormat {
@@ -38,6 +41,7 @@ impl BookFormat {
         match self {
             BookFormat::Epub => "epub",
             BookFormat::Pdf => "pdf",
+            BookFormat::Txt => "txt",
         }
     }
 
@@ -45,6 +49,7 @@ impl BookFormat {
         match ext.to_ascii_lowercase().as_str() {
             "epub" => Some(BookFormat::Epub),
             "pdf" => Some(BookFormat::Pdf),
+            "txt" => Some(BookFormat::Txt),
             _ => None,
         }
     }
@@ -72,6 +77,7 @@ pub enum RejectReason {
     DrmProtected,
     InvalidPdf,
     EncryptedPdf,
+    InvalidTxt,
     ReadFailed,
 }
 
@@ -109,12 +115,12 @@ impl LibraryStore {
     pub fn open(data_dir: &Path) -> Result<Self, LibraryError> {
         fs::create_dir_all(data_dir.join(LIBRARY_DIR))?;
         fs::create_dir_all(data_dir.join(COVERS_DIR))?;
-        let conn = Connection::open(data_dir.join(DB_FILE))?;
+        let mut conn = Connection::open(data_dir.join(DB_FILE))?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS books (
                 id TEXT PRIMARY KEY,
                 hash TEXT NOT NULL UNIQUE,
-                format TEXT NOT NULL CHECK(format IN ('epub', 'pdf')),
+                format TEXT NOT NULL CHECK(format IN ('epub', 'pdf', 'txt')),
                 title TEXT NOT NULL,
                 author TEXT,
                 file_path TEXT NOT NULL,
@@ -124,6 +130,35 @@ impl LibraryStore {
                 progress TEXT
             );",
         )?;
+        let table_sql: String = conn.query_row(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'books'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !table_sql.contains("'txt'") {
+            let tx = conn.transaction()?;
+            tx.execute_batch(
+                "ALTER TABLE books RENAME TO books_legacy;
+                 CREATE TABLE books (
+                    id TEXT PRIMARY KEY,
+                    hash TEXT NOT NULL UNIQUE,
+                    format TEXT NOT NULL CHECK(format IN ('epub', 'pdf', 'txt')),
+                    title TEXT NOT NULL,
+                    author TEXT,
+                    file_path TEXT NOT NULL,
+                    cover_path TEXT,
+                    imported_at INTEGER NOT NULL,
+                    last_read_at INTEGER,
+                    progress TEXT
+                 );
+                 INSERT INTO books
+                    (id, hash, format, title, author, file_path, cover_path, imported_at, last_read_at, progress)
+                 SELECT id, hash, format, title, author, file_path, cover_path, imported_at, last_read_at, progress
+                 FROM books_legacy;
+                 DROP TABLE books_legacy;",
+            )?;
+            tx.commit()?;
+        }
         Ok(Self {
             data_dir: data_dir.to_path_buf(),
             conn: Mutex::new(conn),
@@ -299,6 +334,11 @@ impl LibraryStore {
         Ok(fs::read(path)?)
     }
 
+    pub fn read_book_text(&self, id: &str) -> Result<String, LibraryError> {
+        let bytes = self.read_book_file(id)?;
+        decode_txt(&bytes).map_err(|_| LibraryError::InvalidText("无法解码文本文件".into()))
+    }
+
     fn find_by_hash(&self, hash: &str) -> Result<Option<BookRow>, LibraryError> {
         let conn = self.conn.lock().unwrap();
         let sql = format!("SELECT {} FROM books WHERE hash = ?1", BOOK_COLUMNS);
@@ -377,6 +417,7 @@ fn validate_content(bytes: &[u8], format: BookFormat) -> Result<(), RejectReason
     match format {
         BookFormat::Epub => validate_epub(bytes),
         BookFormat::Pdf => validate_pdf(bytes),
+        BookFormat::Txt => validate_txt(bytes),
     }
 }
 
@@ -412,6 +453,57 @@ fn validate_epub(bytes: &[u8]) -> Result<(), RejectReason> {
         }
     }
     Ok(())
+}
+
+fn validate_txt(bytes: &[u8]) -> Result<(), RejectReason> {
+    decode_txt(bytes).map(|_| ())
+}
+
+fn decode_txt(bytes: &[u8]) -> Result<String, RejectReason> {
+    if bytes.is_empty() {
+        return Err(RejectReason::InvalidTxt);
+    }
+    let (encoding, payload) = if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
+        (encoding_rs::UTF_8, rest)
+    } else if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        (encoding_rs::UTF_16LE, rest)
+    } else if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
+        (encoding_rs::UTF_16BE, rest)
+    } else if std::str::from_utf8(bytes).is_ok() {
+        (encoding_rs::UTF_8, bytes)
+    } else {
+        (encoding_rs::GB18030, bytes)
+    };
+    let (decoded, had_errors) = encoding.decode_without_bom_handling(payload);
+    if had_errors {
+        return Err(RejectReason::InvalidTxt);
+    }
+    let text = decoded
+        .into_owned()
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    if !is_plausible_text(&text) {
+        return Err(RejectReason::InvalidTxt);
+    }
+    Ok(text)
+}
+
+fn is_plausible_text(text: &str) -> bool {
+    if text.trim().is_empty() {
+        return false;
+    }
+    let mut total = 0usize;
+    let mut controls = 0usize;
+    for ch in text.chars() {
+        total += 1;
+        if ch == '\0' {
+            return false;
+        }
+        if (ch < ' ' && ch != '\n' && ch != '\r' && ch != '\t' && ch != '\u{0C}') || ch == '\u{7F}' {
+            controls += 1;
+        }
+    }
+    total > 0 && controls * 100 <= total * 2
 }
 
 fn validate_pdf(bytes: &[u8]) -> Result<(), RejectReason> {
@@ -568,13 +660,13 @@ mod tests {
     #[test]
     fn unsupported_extension_is_rejected() {
         let (dir, store) = store();
-        let source = make_source(&dir, "notes.txt", |path| fs::write(path, "hello").unwrap());
+        let source = make_source(&dir, "notes.mobi", |path| fs::write(path, "hello").unwrap());
 
         let outcome = store.import_file(&source).unwrap();
 
         match outcome {
             ImportOutcome::Rejected { file_name, reason, .. } => {
-                assert_eq!(file_name, "notes.txt");
+                assert_eq!(file_name, "notes.mobi");
                 assert_eq!(reason, RejectReason::UnsupportedFormat);
             }
             other => panic!("expected rejected, got {other:?}"),
@@ -678,6 +770,98 @@ mod tests {
             store.import_file(&source).unwrap(),
             ImportOutcome::Rejected { reason: RejectReason::InvalidEpub, .. }
         ));
+    }
+
+    #[test]
+    fn import_txt_reads_utf8_utf16_and_gbk() {
+        let (dir, store) = store();
+        let utf8 = make_source(&dir, "小说.txt", |path| {
+            fs::write(path, "第一章\r\n你好，世界。").unwrap()
+        });
+        let book = imported_book(store.import_file(&utf8).unwrap());
+        assert_eq!(book.format, "txt");
+        assert_eq!(book.title, "小说");
+        assert!(book.author.is_none());
+        assert!(book.cover_data_url.is_none());
+        assert_eq!(store.read_book_text(&book.id).unwrap(), "第一章\n你好，世界。");
+
+        let gbk_content = "第二本书\n中文内容测试";
+        let (gbk_bytes, _, _) = encoding_rs::GB18030.encode(gbk_content);
+        let gbk = make_source(&dir, "gbk.txt", |path| {
+            fs::write(path, &gbk_bytes).unwrap()
+        });
+        let gbk_book = imported_book(store.import_file(&gbk).unwrap());
+        assert_eq!(store.read_book_text(&gbk_book.id).unwrap(), gbk_content);
+
+        let utf16_content = "第三本书\nUTF-16 内容";
+        let mut utf16_bytes = vec![0xFF, 0xFE];
+        for unit in utf16_content.encode_utf16() {
+            utf16_bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        let utf16 = make_source(&dir, "utf16.txt", |path| {
+            fs::write(path, &utf16_bytes).unwrap()
+        });
+        let utf16_book = imported_book(store.import_file(&utf16).unwrap());
+        assert_eq!(store.read_book_text(&utf16_book.id).unwrap(), utf16_content);
+    }
+
+    #[test]
+    fn empty_or_binary_txt_is_rejected() {
+        let (dir, store) = store();
+        let empty = make_source(&dir, "empty.txt", |path| fs::write(path, b"").unwrap());
+        let blank = make_source(&dir, "blank.txt", |path| {
+            fs::write(path, "  \n\t ").unwrap()
+        });
+        let binary = make_source(&dir, "fake.txt", |path| {
+            fs::write(path, b"\x00\x01\x02\x03\x04\xFF\xFE\x00\x00").unwrap()
+        });
+
+        for source in [&empty, &blank, &binary] {
+            assert!(matches!(
+                store.import_file(source).unwrap(),
+                ImportOutcome::Rejected { reason: RejectReason::InvalidTxt, .. }
+            ));
+        }
+        assert!(store.list_books().unwrap().is_empty());
+    }
+
+    #[test]
+    fn old_database_schema_is_migrated_for_txt() {
+        let dir = tempfile::tempdir().unwrap();
+        let data_dir = dir.path().join("data");
+        fs::create_dir_all(&data_dir).unwrap();
+        {
+            let conn = Connection::open(data_dir.join(DB_FILE)).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE books (
+                    id TEXT PRIMARY KEY,
+                    hash TEXT NOT NULL UNIQUE,
+                    format TEXT NOT NULL CHECK(format IN ('epub', 'pdf')),
+                    title TEXT NOT NULL,
+                    author TEXT,
+                    file_path TEXT NOT NULL,
+                    cover_path TEXT,
+                    imported_at INTEGER NOT NULL,
+                    last_read_at INTEGER,
+                    progress TEXT
+                );
+                INSERT INTO books (id, hash, format, title, author, file_path, cover_path, imported_at, last_read_at, progress)
+                VALUES ('old', 'hash-old', 'epub', '旧书', NULL, 'library/old.epub', NULL, 1, NULL, NULL);",
+            )
+            .unwrap();
+        }
+
+        let store = LibraryStore::open(&data_dir).unwrap();
+        let books = store.list_books().unwrap();
+        assert_eq!(books.len(), 1);
+        assert_eq!(books[0].title, "旧书");
+
+        let txt = make_source(&dir, "新书.txt", |path| {
+            fs::write(path, "新的文本内容").unwrap()
+        });
+        let imported = imported_book(store.import_file(&txt).unwrap());
+        assert_eq!(imported.format, "txt");
+        assert_eq!(store.list_books().unwrap().len(), 2);
     }
 
     #[test]

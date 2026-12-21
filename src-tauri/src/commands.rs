@@ -71,6 +71,11 @@ pub fn update_book_metadata(
 }
 
 #[tauri::command]
+pub async fn read_book_text(id: String, store: State<'_, LibraryStore>) -> Result<String, String> {
+    store.read_book_text(&id).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub async fn read_book_file(id: String, store: State<'_, LibraryStore>) -> Result<String, String> {
     let bytes = store.read_book_file(&id).map_err(|error| error.to_string())?;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))

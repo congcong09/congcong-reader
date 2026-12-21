@@ -1,11 +1,12 @@
 import type { Book, ImportOutcome, RejectionReason } from "./types";
 
 const REJECTION_MESSAGES: Record<RejectionReason, string> = {
-  unsupportedFormat: "只支持 EPUB 和 PDF 文件",
+  unsupportedFormat: "只支持 EPUB、PDF 和 TXT 文件",
   invalidEpub: "EPUB 文件已损坏或格式不正确",
   drmProtected: "不支持带 DRM 加密的 EPUB",
   invalidPdf: "PDF 文件已损坏或格式不正确",
   encryptedPdf: "不支持加密的 PDF",
+  invalidTxt: "TXT 文件为空或不是有效的文本文件",
   readFailed: "读取文件失败",
 };
 

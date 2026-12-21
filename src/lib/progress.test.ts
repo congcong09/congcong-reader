@@ -40,6 +40,16 @@ describe("parseProgress", () => {
     });
   });
 
+  test("round-trips a TXT progress fraction", () => {
+    const raw = serializeProgress({ kind: "txt", fraction: 0.65 });
+    expect(parseProgress(raw, "txt")).toEqual({ kind: "txt", fraction: 0.65 });
+  });
+
+  test("rejects wrong-format progress for TXT", () => {
+    expect(parseProgress('{"kind":"epub","fraction":0.5}', "txt")).toBeNull();
+    expect(parseProgress('{"kind":"txt","fraction":"half"}', "txt")).toBeNull();
+  });
+
   test("returns null for missing, invalid, or wrong-format progress", () => {
     expect(parseProgress(null, "epub")).toBeNull();
     expect(parseProgress("not json", "pdf")).toBeNull();
@@ -91,6 +101,10 @@ describe("progress math", () => {
 
   test("progressPercent reports EPUB fraction as percentage", () => {
     expect(progressPercent({ kind: "epub", fraction: 0.256 })).toBe(26);
+  });
+
+  test("progressPercent reports TXT fraction as percentage", () => {
+    expect(progressPercent({ kind: "txt", fraction: 0.256 })).toBe(26);
   });
 
   test("progressPercent reports PDF page over total pages", () => {

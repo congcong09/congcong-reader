@@ -11,6 +11,7 @@ import {
 } from "../lib/progress";
 import type { Book } from "../lib/types";
 import { usePersistProgress } from "../lib/usePersistProgress";
+import { clampFontSize, FontSizeControls } from "./FontSizeControls";
 import {
   PageNavButtons,
   ReaderLayout,
@@ -43,10 +44,6 @@ interface FoliateViewElement extends HTMLElement {
   book?: { toc?: FoliateTocItem[]; transformTarget?: EventTarget };
   renderer?: HTMLElement & { setStyles?(styles: string): void };
 }
-
-const MIN_FONT = 80;
-const MAX_FONT = 180;
-const FONT_STEP = 10;
 
 function epubStyles(fontSize: number): string {
   return `
@@ -230,7 +227,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
   }, [book.id]);
 
   const applyFontSize = useCallback((next: number) => {
-    const clamped = Math.min(MAX_FONT, Math.max(MIN_FONT, next));
+    const clamped = clampFontSize(next);
     fontSizeRef.current = clamped;
     setFontSize(clamped);
     viewRef.current?.renderer?.setStyles?.(epubStyles(clamped));
@@ -249,29 +246,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
   );
 
   const controls = (
-    <>
-      <button
-        type="button"
-        aria-label="减小字号"
-        onClick={() => applyFontSize(fontSize - FONT_STEP)}
-        disabled={fontSize <= MIN_FONT}
-        className="rounded-md border border-stone-200 px-2 py-1 text-sm text-stone-600 hover:bg-stone-100 disabled:opacity-40"
-      >
-        A−
-      </button>
-      <span className="w-10 text-center text-xs tabular-nums text-stone-500">
-        {fontSize}%
-      </span>
-      <button
-        type="button"
-        aria-label="增大字号"
-        onClick={() => applyFontSize(fontSize + FONT_STEP)}
-        disabled={fontSize >= MAX_FONT}
-        className="rounded-md border border-stone-200 px-2 py-1 text-sm text-stone-600 hover:bg-stone-100 disabled:opacity-40"
-      >
-        A+
-      </button>
-    </>
+    <FontSizeControls fontSize={fontSize} onChange={applyFontSize} />
   );
 
   return (

@@ -20,6 +20,7 @@ pub fn run() {
             commands::save_progress,
             commands::update_book_metadata,
             commands::read_book_file,
+            commands::read_book_text,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

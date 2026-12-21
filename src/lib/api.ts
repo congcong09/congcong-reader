@@ -42,7 +42,7 @@ export async function updateBookMetadata(
 export async function pickBookFiles(): Promise<string[]> {
   const selected = await open({
     multiple: true,
-    filters: [{ name: "电子书", extensions: ["epub", "pdf"] }],
+    filters: [{ name: "电子书", extensions: ["epub", "pdf", "txt"] }],
   });
   if (!selected) return [];
   return Array.isArray(selected) ? selected : [selected];
@@ -55,6 +55,10 @@ function decodeBase64(base64: string): Uint8Array {
     bytes[index] = binary.charCodeAt(index);
   }
   return bytes;
+}
+
+export async function readBookText(id: string): Promise<string> {
+  return invoke<string>("read_book_text", { id });
 }
 
 export async function readBookBytes(book: Book): Promise<Uint8Array> {

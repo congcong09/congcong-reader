@@ -15,7 +15,12 @@ export interface PdfProgress {
   zoomScale: number;
 }
 
-export type ReadingProgress = EpubProgress | PdfProgress;
+export interface TxtProgress {
+  kind: "txt";
+  fraction: number;
+}
+
+export type ReadingProgress = EpubProgress | PdfProgress | TxtProgress;
 
 export const ZOOM_MODES: ZoomMode[] = ["fit-width", "fit-page", "custom"];
 export const MIN_ZOOM_SCALE = 0.5;
@@ -52,6 +57,14 @@ export function parseProgress(
     return cfi
       ? { kind: "epub", cfi, fraction }
       : { kind: "epub", fraction };
+  }
+
+  if (format === "txt") {
+    if (record.kind !== "txt") return null;
+    if (typeof record.fraction !== "number" || !Number.isFinite(record.fraction)) {
+      return null;
+    }
+    return { kind: "txt", fraction: clampFraction(record.fraction) };
   }
 
   if (record.kind !== "pdf") return null;
@@ -92,7 +105,7 @@ export function progressPercent(
   totalPages = 0,
 ): number {
   if (!progress) return 0;
-  if (progress.kind === "epub") {
+  if (progress.kind === "epub" || progress.kind === "txt") {
     return Math.round(clampFraction(progress.fraction) * 100);
   }
   if (totalPages < 1) return 0;
