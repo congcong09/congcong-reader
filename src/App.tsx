@@ -165,20 +165,20 @@ export default function App() {
 
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-4 border-dashed border-indigo-500 bg-indigo-500/10">
-          <p className="rounded-lg bg-white px-5 py-3 text-sm font-medium text-indigo-700 shadow-lg">
+          <p className="rounded-lg bg-white px-5 py-3 text-sm font-medium text-indigo-700 shadow-lg dark:bg-stone-900 dark:text-indigo-300 dark:ring-1 dark:ring-stone-700">
             松开鼠标导入书籍
           </p>
         </div>
       )}
 
       {notice && (
-        <div className="fixed bottom-5 left-1/2 z-50 flex max-w-[80vw] -translate-x-1/2 items-start gap-3 rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-xl">
+        <div className="fixed bottom-5 left-1/2 z-50 flex max-w-[80vw] -translate-x-1/2 items-start gap-3 rounded-lg bg-stone-900 px-4 py-3 text-sm text-white shadow-xl dark:bg-stone-800 dark:text-stone-100 dark:ring-1 dark:ring-stone-700">
           <span className="break-words">{notice}</span>
           <button
             type="button"
             aria-label="关闭提示"
             onClick={() => setNotice(null)}
-            className="shrink-0 text-stone-400 hover:text-white"
+            className="shrink-0 text-stone-400 hover:text-white dark:text-stone-400 dark:hover:text-stone-100"
           >
             ×
           </button>

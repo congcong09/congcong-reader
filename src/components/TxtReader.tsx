@@ -213,7 +213,7 @@ export function TxtReader({ book, onBack }: TxtReaderProps) {
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
-        className="h-full w-full overflow-y-auto bg-stone-100 text-stone-900"
+        className="h-full w-full overflow-y-auto bg-stone-100 text-stone-900 dark:bg-stone-900 dark:text-stone-200"
       >
         {text !== null && (
           <div className="px-[2%] py-6">{content}</div>

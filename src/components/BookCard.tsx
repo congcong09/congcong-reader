@@ -15,7 +15,7 @@ export function BookCard({ book, onOpen, onRemove }: BookCardProps) {
         onClick={() => onOpen(book)}
         className="block w-full text-left focus:outline-none"
       >
-        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-stone-200 shadow-sm ring-1 ring-stone-200/80 transition group-hover:-translate-y-0.5 group-hover:shadow-md">
+        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-stone-200 shadow-sm ring-1 ring-stone-200/80 transition group-hover:-translate-y-0.5 group-hover:shadow-md dark:bg-stone-800 dark:ring-stone-700/70">
           {book.coverDataUrl ? (
             <img
               src={book.coverDataUrl}
@@ -24,7 +24,7 @@ export function BookCard({ book, onOpen, onRemove }: BookCardProps) {
               draggable={false}
             />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-stone-300 to-stone-400 p-4 text-center">
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-stone-300 to-stone-400 p-4 text-center dark:from-stone-700 dark:to-stone-800">
               <span className="text-3xl font-semibold text-white/85">
                 {book.title.slice(0, 1) || "书"}
               </span>
@@ -39,12 +39,12 @@ export function BookCard({ book, onOpen, onRemove }: BookCardProps) {
         </div>
         <div className="mt-2.5">
           <h3
-            className="line-clamp-2 text-sm font-medium leading-snug text-stone-900"
+            className="line-clamp-2 text-sm font-medium leading-snug text-stone-900 dark:text-stone-100"
             title={book.title}
           >
             {book.title}
           </h3>
-          <p className="mt-1 line-clamp-1 text-xs text-stone-500">
+          <p className="mt-1 line-clamp-1 text-xs text-stone-500 dark:text-stone-400">
             {formatAuthors(book.author)}
           </p>
         </div>
@@ -57,7 +57,7 @@ export function BookCard({ book, onOpen, onRemove }: BookCardProps) {
           event.stopPropagation();
           onRemove(book);
         }}
-        className="absolute -right-1.5 -top-1.5 hidden h-6 w-6 items-center justify-center rounded-full bg-white text-sm text-stone-500 shadow ring-1 ring-stone-200 hover:bg-red-50 hover:text-red-600 group-hover:flex"
+        className="absolute -right-1.5 -top-1.5 hidden h-6 w-6 items-center justify-center rounded-full bg-white text-sm text-stone-500 shadow ring-1 ring-stone-200 hover:bg-red-50 hover:text-red-600 group-hover:flex dark:bg-stone-800 dark:text-stone-400 dark:ring-stone-700 dark:hover:bg-red-950 dark:hover:text-red-400"
       >
         ×
       </button>

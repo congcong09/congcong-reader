@@ -264,8 +264,8 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
       onClick={() => setZoomMode(mode)}
       className={`rounded-md px-2 py-1 text-xs font-medium ${
         zoomMode === mode
-          ? "bg-stone-900 text-white"
-          : "border border-stone-200 text-stone-600 hover:bg-stone-100"
+          ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+          : "border border-stone-200 text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
       }`}
     >
       {label}
@@ -280,11 +280,11 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
         type="button"
         aria-label="缩小"
         onClick={zoomOut}
-        className="rounded-md border border-stone-200 px-2 py-1 text-xs text-stone-600 hover:bg-stone-100"
+        className="rounded-md border border-stone-200 px-2 py-1 text-xs text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
       >
         −
       </button>
-      <span className="w-12 text-center text-xs tabular-nums text-stone-500">
+      <span className="w-12 text-center text-xs tabular-nums text-stone-500 dark:text-stone-400">
         {zoomMode === "custom"
           ? `${Math.round(zoomScale * 100)}%`
           : zoomMode === "fit-width"
@@ -295,11 +295,11 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
         type="button"
         aria-label="放大"
         onClick={zoomIn}
-        className="rounded-md border border-stone-200 px-2 py-1 text-xs text-stone-600 hover:bg-stone-100"
+        className="rounded-md border border-stone-200 px-2 py-1 text-xs text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
       >
         +
       </button>
-      <span className="ml-2 text-xs tabular-nums text-stone-500">
+      <span className="ml-2 text-xs tabular-nums text-stone-500 dark:text-stone-400">
         {page} / {numPages}
       </span>
     </>
@@ -318,7 +318,7 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
     >
       <div
         ref={containerRef}
-        className="h-full w-full overflow-auto bg-stone-200/70 p-6"
+        className="h-full w-full overflow-auto bg-stone-200/70 p-6 dark:bg-stone-950"
       >
         <div className="flex min-h-full min-w-full">
           <canvas

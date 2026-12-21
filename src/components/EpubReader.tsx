@@ -12,6 +12,7 @@ import {
 import type { Book } from "../lib/types";
 import { usePersistProgress } from "../lib/usePersistProgress";
 import { clampFontSize, FontSizeControls } from "./FontSizeControls";
+import { useTheme } from "./ThemeProvider";
 import {
   PageNavButtons,
   ReaderLayout,
@@ -45,8 +46,8 @@ interface FoliateViewElement extends HTMLElement {
   renderer?: HTMLElement & { setStyles?(styles: string): void };
 }
 
-function epubStyles(fontSize: number): string {
-  return `
+function epubStyles(fontSize: number, dark: boolean): string {
+  const base = `
     @namespace epub "http://www.idpf.org/2007/ops";
     html {
       font-size: ${fontSize}% !important;
@@ -61,6 +62,28 @@ function epubStyles(fontSize: number): string {
       line-break: strict !important;
     }
     pre { white-space: pre-wrap !important; }
+  `;
+  if (!dark) return base;
+  return `${base}
+    html {
+      background-color: #1c1917 !important;
+      color: #e7e5e4 !important;
+    }
+    body {
+      background-color: #1c1917 !important;
+      color: #e7e5e4 !important;
+    }
+    body *:not(img):not(svg):not(svg *):not(video):not(canvas):not(image) {
+      color: #e7e5e4 !important;
+      background-color: transparent !important;
+    }
+    body a, body a * { color: #93c5fd !important; }
+    body mark {
+      background-color: #713f12 !important;
+      color: #fef3c7 !important;
+    }
+    hr { border-color: #44403c !important; }
+    ::selection { background-color: #57534e; color: #fafaf9; }
   `;
 }
 
@@ -112,6 +135,8 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<FoliateViewElement | null>(null);
   const fontSizeRef = useRef(100);
+  const { resolvedTheme } = useTheme();
+  const darkRef = useRef(resolvedTheme === "dark");
   const [fontSize, setFontSize] = useState(100);
   const [toc, setToc] = useState<TocEntry[]>([]);
   const [tocOpen, setTocOpen] = useState(false);
@@ -125,6 +150,13 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
   const [error, setError] = useState<string | null>(null);
 
   usePersistProgress(book.id, serializedProgress);
+
+  useEffect(() => {
+    darkRef.current = resolvedTheme === "dark";
+    viewRef.current?.renderer?.setStyles?.(
+      epubStyles(fontSizeRef.current, darkRef.current),
+    );
+  }, [resolvedTheme]);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,7 +197,9 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
         if (cancelled) return;
         configurePaginator(element);
         detachReflow = attachReflow(element);
-        element.renderer?.setStyles?.(epubStyles(fontSizeRef.current));
+        element.renderer?.setStyles?.(
+          epubStyles(fontSizeRef.current, darkRef.current),
+        );
         setToc(normalizeFoliateToc(element.book?.toc ?? []));
 
         element.addEventListener("relocate", (event) => {
@@ -230,7 +264,9 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
     const clamped = clampFontSize(next);
     fontSizeRef.current = clamped;
     setFontSize(clamped);
-    viewRef.current?.renderer?.setStyles?.(epubStyles(clamped));
+    viewRef.current?.renderer?.setStyles?.(
+      epubStyles(clamped, darkRef.current),
+    );
   }, []);
 
   const handleSelectToc = useCallback((entry: TocEntry) => {
@@ -260,7 +296,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
       percent={percent}
       controls={loading || error ? undefined : controls}
     >
-      <div className="h-full w-full bg-stone-100">
+      <div className="h-full w-full bg-stone-100 dark:bg-stone-900">
         <div ref={containerRef} className="h-full w-full" />
       </div>
 
