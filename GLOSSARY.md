@@ -1,4 +1,4 @@
-# Congcong Reader
+# 葱葱阅读
 
 一个本地优先的 macOS 桌面电子书阅读器，用于个人管理并阅读本地 EPUB、PDF 与 TXT 文件。
 

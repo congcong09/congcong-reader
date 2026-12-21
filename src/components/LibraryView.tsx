@@ -23,7 +23,7 @@ export function LibraryView({
     <div className="flex h-full flex-col bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <header className="flex shrink-0 items-end justify-between gap-4 border-b border-stone-200 bg-white px-8 py-5 dark:border-stone-800 dark:bg-stone-900">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Congcong Reader</h1>
+          <h1 className="text-xl font-semibold tracking-tight">葱葱阅读</h1>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             {books.length > 0 ? `书库 · ${books.length} 本` : "本地书库"}
           </p>
