@@ -1,4 +1,5 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { EpubReader } from "./components/EpubReader";
 import { LibraryView } from "./components/LibraryView";
@@ -115,11 +116,17 @@ export default function App() {
   }, [runImport]);
 
   const handleRemove = useCallback(async (book: Book) => {
-    const confirmed = window.confirm(
-      `确定要从书库移除《${book.title}》吗？\n\n只会删除应用书库里的副本和阅读进度，原文件不受影响。`,
-    );
-    if (!confirmed) return;
     try {
+      const confirmed = await ask(
+        `确定要从书库移除《${book.title}》吗？\n\n只会删除应用书库里的副本和阅读进度，原文件不受影响。`,
+        {
+          title: "移除书籍",
+          kind: "warning",
+          okLabel: "移除",
+          cancelLabel: "取消",
+        },
+      );
+      if (!confirmed) return;
       await removeBook(book.id);
       setBooks((previous) => previous.filter((item) => item.id !== book.id));
       setNotice(`已移除《${book.title}》`);

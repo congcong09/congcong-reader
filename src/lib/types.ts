@@ -5,6 +5,7 @@ export type RejectionReason =
   | "invalidEpub"
   | "drmProtected"
   | "invalidPdf"
+  | "encryptedPdf"
   | "readFailed";
 
 export interface Book {
@@ -26,5 +27,5 @@ export type ImportOutcome =
       kind: "rejected";
       fileName: string;
       reason: RejectionReason;
-      message: string;
+      detail: string | null;
     };

@@ -1,11 +1,9 @@
-import * as pdfjsLib from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { makeBook } from "../vendor/foliate-js/view.js";
 import { readBookBytes, updateBookMetadata } from "./api";
+import { ebookFileFromBytes } from "./bytes";
 import { normalizeContributor, normalizeTitle } from "./metadata";
+import { pdfjsLib } from "./pdf";
 import type { Book } from "./types";
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -17,15 +15,15 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 async function hydrateEpub(book: Book, bytes: Uint8Array) {
-  const file = new File([bytes.slice().buffer as ArrayBuffer], `${book.title}.epub`, {
-    type: "application/epub+zip",
-  });
+  const file = ebookFileFromBytes(bytes, book.title);
   const parsed = await makeBook(file);
   const title = normalizeTitle(parsed.metadata?.title, book.title);
   const author = normalizeContributor(parsed.metadata?.author);
   let coverDataUrl: string | null = null;
   const cover = await parsed.getCover?.();
-  if (cover) coverDataUrl = await blobToDataUrl(cover);
+  if (cover && cover.type.startsWith("image/")) {
+    coverDataUrl = await blobToDataUrl(cover);
+  }
   return { title, author, coverDataUrl };
 }
 
@@ -78,7 +76,13 @@ export async function hydrateBookMetadata(book: Book): Promise<Book> {
       book.format === "epub"
         ? await hydrateEpub(book, bytes)
         : await hydratePdf(book, bytes);
-    return await updateBookMetadata(book.id, metadata);
+    try {
+      return await updateBookMetadata(book.id, metadata);
+    } catch (error) {
+      console.warn("保存元数据失败，尝试不带封面重试", error);
+      if (!metadata.coverDataUrl) throw error;
+      return await updateBookMetadata(book.id, { ...metadata, coverDataUrl: null });
+    }
   } catch (error) {
     console.warn(`Failed to hydrate metadata for ${book.title}`, error);
     return book;

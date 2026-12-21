@@ -1,25 +1,28 @@
-import * as pdfjsLib from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import type {
   PDFDocumentLoadingTask,
   PDFDocumentProxy,
   RenderTask,
 } from "pdfjs-dist";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { readBookBytes, saveProgress } from "../lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readBookBytes } from "../lib/api";
+import { pdfjsLib } from "../lib/pdf";
 import {
   clampPage,
   parseProgress,
   progressPercent,
   serializeProgress,
   stepZoomScale,
+  type PdfProgress,
   type ZoomMode,
 } from "../lib/progress";
 import type { Book } from "../lib/types";
-import { PageNavButtons, ReaderLayout } from "./ReaderLayout";
+import { usePersistProgress } from "../lib/usePersistProgress";
+import {
+  PageNavButtons,
+  ReaderLayout,
+  ReaderStatusOverlay,
+} from "./ReaderLayout";
 import type { TocEntry } from "./TocSidebar";
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 interface PdfOutlineItem {
   title: string;
@@ -45,7 +48,8 @@ async function resolvePdfOutline(
         if (typeof first === "number" && Number.isFinite(first)) {
           pageNumber = first + 1;
         } else if (first && typeof first === "object" && "num" in first) {
-          pageNumber = (await pdf.getPageIndex(first as { num: number; gen: number })) + 1;
+          pageNumber =
+            (await pdf.getPageIndex(first as { num: number; gen: number })) + 1;
         }
       }
     } catch (error) {
@@ -194,27 +198,21 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
     };
   }, [pdf, page, zoomMode, zoomScale, size.width, size.height]);
 
-  useEffect(() => {
-    if (!pdf) return;
-    const progress = serializeProgress({
-      kind: "pdf",
-      page,
-      zoomMode,
-      zoomScale,
-    });
-    const timer = window.setTimeout(() => {
-      void saveProgress(book.id, progress).catch((saveError) => {
-        console.warn("保存阅读进度失败", saveError);
-      });
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [pdf, book.id, page, zoomMode, zoomScale]);
+  const serializedProgress = useMemo(() => {
+    if (!pdf) return null;
+    return serializeProgress({ kind: "pdf", page, zoomMode, zoomScale });
+  }, [pdf, page, zoomMode, zoomScale]);
+  usePersistProgress(book.id, serializedProgress);
 
   useEffect(() => {
     if (!pdf) return;
     const handleKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "PageDown" || event.key === "ArrowRight" || event.key === " ") {
+      if (
+        event.key === "PageDown" ||
+        event.key === "ArrowRight" ||
+        event.key === " "
+      ) {
         event.preventDefault();
         setPage((current) => clampPage(current + 1, numPages));
       } else if (event.key === "PageUp" || event.key === "ArrowLeft") {
@@ -252,10 +250,13 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
     }
   };
 
-  const percent = progressPercent(
-    { kind: "pdf", page, zoomMode, zoomScale },
-    numPages,
-  );
+  const currentProgress: PdfProgress = {
+    kind: "pdf",
+    page,
+    zoomMode,
+    zoomScale,
+  };
+  const percent = progressPercent(currentProgress, numPages);
 
   const modeButton = (mode: ZoomMode, label: string) => (
     <button
@@ -284,7 +285,11 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
         −
       </button>
       <span className="w-12 text-center text-xs tabular-nums text-stone-500">
-        {zoomMode === "custom" ? `${Math.round(zoomScale * 100)}%` : zoomMode === "fit-width" ? "适宽" : "适页"}
+        {zoomMode === "custom"
+          ? `${Math.round(zoomScale * 100)}%`
+          : zoomMode === "fit-width"
+            ? "适宽"
+            : "适页"}
       </span>
       <button
         type="button"
@@ -315,10 +320,10 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
         ref={containerRef}
         className="h-full w-full overflow-auto bg-stone-200/70 p-6"
       >
-        <div className="flex min-h-full min-w-full items-center justify-center">
+        <div className="flex min-h-full min-w-full">
           <canvas
             ref={canvasRef}
-            className="block rounded-sm bg-white shadow-md"
+            className="m-auto block rounded-sm bg-white shadow-md"
           />
         </div>
       </div>
@@ -330,24 +335,12 @@ export function PdfReader({ book, onBack }: PdfReaderProps) {
         />
       )}
 
-      {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-stone-100 text-sm text-stone-500">
-          正在打开…
-        </div>
-      )}
-
-      {error && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-stone-100 px-6 text-center">
-          <p className="text-base font-medium text-stone-800">无法打开这本书</p>
-          <p className="max-w-md text-sm text-stone-500">{error}</p>
-          <button
-            type="button"
-            onClick={onBack}
-            className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
-          >
-            返回书架
-          </button>
-        </div>
+      {(loading || error) && (
+        <ReaderStatusOverlay
+          status={error ? "error" : "loading"}
+          error={error}
+          onBack={onBack}
+        />
       )}
     </ReaderLayout>
   );

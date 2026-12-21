@@ -1,18 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { readBookBytes, saveProgress } from "../lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readBookBytes } from "../lib/api";
+import { ebookFileFromBytes } from "../lib/bytes";
 import {
   clampFraction,
   parseProgress,
+  progressPercent,
   serializeProgress,
+  type ReadingProgress,
 } from "../lib/progress";
 import type { Book } from "../lib/types";
-import { PageNavButtons, ReaderLayout } from "./ReaderLayout";
+import { usePersistProgress } from "../lib/usePersistProgress";
+import {
+  PageNavButtons,
+  ReaderLayout,
+  ReaderStatusOverlay,
+} from "./ReaderLayout";
 import type { TocEntry } from "./TocSidebar";
 
 interface FoliateLocation {
   cfi?: string;
   fraction?: number;
-  tocItem?: { href?: string };
 }
 
 interface FoliateTocItem {
@@ -28,10 +35,9 @@ interface FoliateViewElement extends HTMLElement {
     showTextStart?: boolean;
   }): Promise<void>;
   goTo(target: string | { fraction: number }): Promise<unknown>;
+  resolveNavigation?(target: string): { index: number } | undefined;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
-  next(): Promise<void>;
-  prev(): Promise<void>;
   close(): void;
   book?: { toc?: FoliateTocItem[] };
   renderer?: { setStyles?(styles: string): void };
@@ -71,13 +77,19 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
   const [fontSize, setFontSize] = useState(100);
   const [toc, setToc] = useState<TocEntry[]>([]);
   const [tocOpen, setTocOpen] = useState(false);
-  const [percent, setPercent] = useState(0);
+  const [progress, setProgress] = useState<ReadingProgress | null>(() =>
+    parseProgress(book.progress, "epub"),
+  );
+  const [serializedProgress, setSerializedProgress] = useState<string | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  usePersistProgress(book.id, serializedProgress);
+
   useEffect(() => {
     let cancelled = false;
-    let saveTimer: number | undefined;
     let view: FoliateViewElement | null = null;
     let keyHandler: ((event: KeyboardEvent) => void) | null = null;
 
@@ -99,9 +111,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
       try {
         const bytes = await readBookBytes(book);
         if (cancelled) return;
-        const file = new File([bytes.slice().buffer as ArrayBuffer], `${book.title}.epub`, {
-          type: "application/epub+zip",
-        });
+        const file = ebookFileFromBytes(bytes, book.title);
         const element = document.createElement(
           "foliate-view",
         ) as FoliateViewElement;
@@ -122,18 +132,13 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
           const fraction = clampFraction(
             typeof detail?.fraction === "number" ? detail.fraction : 0,
           );
-          setPercent(Math.round(fraction * 100));
-          const progress = serializeProgress({
+          const nextProgress: ReadingProgress = {
             kind: "epub",
             cfi: detail?.cfi || undefined,
             fraction,
-          });
-          if (saveTimer) window.clearTimeout(saveTimer);
-          saveTimer = window.setTimeout(() => {
-            void saveProgress(book.id, progress).catch((saveError) => {
-              console.warn("保存阅读进度失败", saveError);
-            });
-          }, 400);
+          };
+          setProgress(nextProgress);
+          setSerializedProgress(serializeProgress(nextProgress));
         });
 
         element.addEventListener("load", (event) => {
@@ -143,14 +148,12 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
 
         const saved = parseProgress(book.progress, "epub");
         if (saved && saved.kind === "epub") {
-          try {
-            await element.init({
-              lastLocation: saved.cfi ?? { fraction: saved.fraction },
-            });
-          } catch (initialError) {
-            console.warn("按 CFI 恢复进度失败，改用百分比", initialError);
-            await element.init({ lastLocation: { fraction: saved.fraction } });
-          }
+          const cfiUsable =
+            saved.cfi !== undefined &&
+            element.resolveNavigation?.(saved.cfi) !== undefined;
+          await element.init({
+            lastLocation: cfiUsable ? saved.cfi : { fraction: saved.fraction },
+          });
         } else {
           await element.init({});
         }
@@ -174,7 +177,6 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
 
     return () => {
       cancelled = true;
-      if (saveTimer) window.clearTimeout(saveTimer);
       if (keyHandler) window.removeEventListener("keydown", keyHandler);
       view?.close();
       view?.remove();
@@ -195,6 +197,11 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
     }
     setTocOpen(false);
   }, []);
+
+  const percent = useMemo(
+    () => progressPercent(progress),
+    [progress],
+  );
 
   const controls = (
     <>
@@ -244,24 +251,12 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
         />
       )}
 
-      {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-stone-100 text-sm text-stone-500">
-          正在打开…
-        </div>
-      )}
-
-      {error && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-stone-100 px-6 text-center">
-          <p className="text-base font-medium text-stone-800">无法打开这本书</p>
-          <p className="max-w-md text-sm text-stone-500">{error}</p>
-          <button
-            type="button"
-            onClick={onBack}
-            className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
-          >
-            返回书架
-          </button>
-        </div>
+      {(loading || error) && (
+        <ReaderStatusOverlay
+          status={error ? "error" : "loading"}
+          error={error}
+          onBack={onBack}
+        />
       )}
     </ReaderLayout>
   );

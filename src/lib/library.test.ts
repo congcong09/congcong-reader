@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   describeImportSummary,
-  isSupportedBookFile,
   rejectionMessage,
   summarizeImport,
   upsertBook,
@@ -22,20 +21,6 @@ function book(id: string, title = id): Book {
   };
 }
 
-describe("isSupportedBookFile", () => {
-  test("accepts EPUB and PDF regardless of case", () => {
-    expect(isSupportedBookFile("novel.epub")).toBe(true);
-    expect(isSupportedBookFile("PAPER.PDF")).toBe(true);
-    expect(isSupportedBookFile("book.Epub")).toBe(true);
-  });
-
-  test("rejects other extensions and names without extension", () => {
-    expect(isSupportedBookFile("notes.txt")).toBe(false);
-    expect(isSupportedBookFile("mobi.azw3")).toBe(false);
-    expect(isSupportedBookFile("epub")).toBe(false);
-  });
-});
-
 describe("summarizeImport", () => {
   test("groups imported, duplicate, and rejected outcomes", () => {
     const summary = summarizeImport([
@@ -45,7 +30,7 @@ describe("summarizeImport", () => {
         kind: "rejected",
         fileName: "bad.pdf",
         reason: "invalidPdf",
-        message: "PDF 文件已损坏或格式不正确",
+        detail: null,
       },
     ]);
 
@@ -64,7 +49,7 @@ describe("summarizeImport", () => {
     });
 
     expect(message).toBe(
-      "已导入 1 本，跳过 1 本重复的书，1 个文件未导入（bad.pdf：坏了）",
+      "已导入 1 本，跳过 1 本已存在的书，1 个文件未导入（bad.pdf：坏了）",
     );
   });
 
@@ -77,6 +62,11 @@ describe("rejectionMessage", () => {
   test("maps known reasons and falls back for unknown ones", () => {
     expect(rejectionMessage("drmProtected")).toBe("不支持带 DRM 加密的 EPUB");
     expect(rejectionMessage("mystery")).toBe("导入失败");
+  });
+
+  test("includes the detail for read failures", () => {
+    expect(rejectionMessage("readFailed", "权限不足")).toBe("读取文件失败：权限不足");
+    expect(rejectionMessage("readFailed")).toBe("读取文件失败");
   });
 });
 

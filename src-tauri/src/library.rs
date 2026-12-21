@@ -13,6 +13,7 @@ use uuid::Uuid;
 const DB_FILE: &str = "library.db";
 const LIBRARY_DIR: &str = "library";
 const COVERS_DIR: &str = "covers";
+const BOOK_COLUMNS: &str = "id, format, title, author, file_path, cover_path, imported_at, last_read_at, progress";
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -63,32 +64,15 @@ pub struct Book {
     pub file_path: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum RejectReason {
     UnsupportedFormat,
     InvalidEpub,
     DrmProtected,
     InvalidPdf,
-}
-
-impl RejectReason {
-    fn code(self) -> &'static str {
-        match self {
-            RejectReason::UnsupportedFormat => "unsupportedFormat",
-            RejectReason::InvalidEpub => "invalidEpub",
-            RejectReason::DrmProtected => "drmProtected",
-            RejectReason::InvalidPdf => "invalidPdf",
-        }
-    }
-
-    fn message(self) -> &'static str {
-        match self {
-            RejectReason::UnsupportedFormat => "只支持 EPUB 和 PDF 文件",
-            RejectReason::InvalidEpub => "EPUB 文件已损坏或格式不正确",
-            RejectReason::DrmProtected => "不支持带 DRM 加密的 EPUB",
-            RejectReason::InvalidPdf => "PDF 文件已损坏或格式不正确",
-        }
-    }
+    EncryptedPdf,
+    ReadFailed,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -98,8 +82,8 @@ pub enum ImportOutcome {
     Duplicate { book: Book },
     Rejected {
         file_name: String,
-        reason: String,
-        message: String,
+        reason: RejectReason,
+        detail: Option<String>,
     },
 }
 
@@ -167,7 +151,7 @@ impl LibraryStore {
 
         if let Some(existing) = self.find_by_hash(&hash)? {
             return Ok(ImportOutcome::Duplicate {
-                book: self.into_book(existing),
+                book: self.book_from_row(existing),
             });
         }
 
@@ -207,45 +191,37 @@ impl LibraryStore {
             progress: None,
         };
         Ok(ImportOutcome::Imported {
-            book: self.into_book(row),
+            book: self.book_from_row(row),
         })
     }
 
     pub fn list_books(&self) -> Result<Vec<Book>, LibraryError> {
         let rows = {
             let conn = self.conn.lock().unwrap();
-            let mut stmt = conn.prepare(
-                "SELECT id, format, title, author, file_path, cover_path,
-                        imported_at, last_read_at, progress
-                 FROM books
+            let sql = format!(
+                "SELECT {} FROM books
                  ORDER BY (last_read_at IS NULL) ASC, last_read_at DESC, imported_at DESC, title ASC",
-            )?;
+                BOOK_COLUMNS
+            );
+            let mut stmt = conn.prepare(&sql)?;
             let rows = stmt
-                .query_map([], |row| {
-                    Ok(BookRow {
-                        id: row.get(0)?,
-                        format: row.get(1)?,
-                        title: row.get(2)?,
-                        author: row.get(3)?,
-                        file_path: row.get(4)?,
-                        cover_path: row.get(5)?,
-                        imported_at: row.get(6)?,
-                        last_read_at: row.get(7)?,
-                        progress: row.get(8)?,
-                    })
-                })?
+                .query_map([], map_row)?
                 .collect::<Result<Vec<_>, _>>()?;
             rows
         };
-        Ok(rows.into_iter().map(|row| self.into_book(row)).collect())
+        Ok(rows.into_iter().map(|row| self.book_from_row(row)).collect())
     }
 
     pub fn remove_book(&self, id: &str) -> Result<(), LibraryError> {
         let row = self.find_by_id(id)?;
         if let Some(row) = row {
-            let _ = fs::remove_file(self.data_dir.join(&row.file_path));
+            if let Err(error) = fs::remove_file(self.data_dir.join(&row.file_path)) {
+                eprintln!("删除书籍文件失败：{error}");
+            }
             if let Some(cover_path) = &row.cover_path {
-                let _ = fs::remove_file(self.data_dir.join(cover_path));
+                if let Err(error) = fs::remove_file(self.data_dir.join(cover_path)) {
+                    eprintln!("删除封面文件失败：{error}");
+                }
             }
             self.conn
                 .lock()
@@ -308,10 +284,10 @@ impl LibraryStore {
             cover_path: new_cover,
             ..row
         };
-        Ok(self.into_book(updated))
+        Ok(self.book_from_row(updated))
     }
 
-    pub fn book_file(&self, id: &str) -> Result<PathBuf, LibraryError> {
+    fn book_file(&self, id: &str) -> Result<PathBuf, LibraryError> {
         let row = self
             .find_by_id(id)?
             .ok_or_else(|| LibraryError::NotFound(id.to_string()))?;
@@ -325,33 +301,23 @@ impl LibraryStore {
 
     fn find_by_hash(&self, hash: &str) -> Result<Option<BookRow>, LibraryError> {
         let conn = self.conn.lock().unwrap();
+        let sql = format!("SELECT {} FROM books WHERE hash = ?1", BOOK_COLUMNS);
         let row = conn
-            .query_row(
-                "SELECT id, format, title, author, file_path, cover_path,
-                        imported_at, last_read_at, progress
-                 FROM books WHERE hash = ?1",
-                params![hash],
-                map_row,
-            )
+            .query_row(&sql, params![hash], map_row)
             .optional()?;
         Ok(row)
     }
 
     fn find_by_id(&self, id: &str) -> Result<Option<BookRow>, LibraryError> {
         let conn = self.conn.lock().unwrap();
+        let sql = format!("SELECT {} FROM books WHERE id = ?1", BOOK_COLUMNS);
         let row = conn
-            .query_row(
-                "SELECT id, format, title, author, file_path, cover_path,
-                        imported_at, last_read_at, progress
-                 FROM books WHERE id = ?1",
-                params![id],
-                map_row,
-            )
+            .query_row(&sql, params![id], map_row)
             .optional()?;
         Ok(row)
     }
 
-    fn into_book(&self, row: BookRow) -> Book {
+    fn book_from_row(&self, row: BookRow) -> Book {
         let cover_data_url = row.cover_path.as_ref().and_then(|relative| {
             let path = self.data_dir.join(relative);
             let bytes = fs::read(path).ok()?;
@@ -402,8 +368,8 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<BookRow> {
 fn rejected(file_name: &str, reason: RejectReason) -> ImportOutcome {
     ImportOutcome::Rejected {
         file_name: file_name.to_string(),
-        reason: reason.code().to_string(),
-        message: reason.message().to_string(),
+        reason,
+        detail: None,
     }
 }
 
@@ -417,7 +383,19 @@ fn validate_content(bytes: &[u8], format: BookFormat) -> Result<(), RejectReason
 fn validate_epub(bytes: &[u8]) -> Result<(), RejectReason> {
     let cursor = std::io::Cursor::new(bytes);
     let mut archive = zip::ZipArchive::new(cursor).map_err(|_| RejectReason::InvalidEpub)?;
-    if archive.by_name("META-INF/container.xml").is_err() {
+    let mut container = String::new();
+    archive
+        .by_name("META-INF/container.xml")
+        .map_err(|_| RejectReason::InvalidEpub)?
+        .read_to_string(&mut container)
+        .map_err(|_| RejectReason::InvalidEpub)?;
+    let rootfile = container
+        .split("full-path=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .filter(|path| !path.is_empty())
+        .ok_or(RejectReason::InvalidEpub)?;
+    if archive.by_name(rootfile).is_err() {
         return Err(RejectReason::InvalidEpub);
     }
     if archive.by_name("META-INF/rights.xml").is_ok() {
@@ -437,11 +415,17 @@ fn validate_epub(bytes: &[u8]) -> Result<(), RejectReason> {
 }
 
 fn validate_pdf(bytes: &[u8]) -> Result<(), RejectReason> {
-    if bytes.starts_with(b"%PDF-") {
-        Ok(())
-    } else {
-        Err(RejectReason::InvalidPdf)
+    if !bytes.starts_with(b"%PDF-") {
+        return Err(RejectReason::InvalidPdf);
     }
+    let tail_start = bytes.len().saturating_sub(2048);
+    if !bytes[tail_start..].windows(5).any(|window| window == b"%%EOF") {
+        return Err(RejectReason::InvalidPdf);
+    }
+    if bytes.windows(8).any(|window| window == b"/Encrypt") {
+        return Err(RejectReason::EncryptedPdf);
+    }
+    Ok(())
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -490,6 +474,12 @@ mod tests {
     use std::io::Write;
     use tempfile::TempDir;
 
+    const OPF_XML: &str = r#"<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Sample</dc:title></metadata>
+  <manifest/><spine/>
+</package>"#;
+
     const CONTAINER_XML: &str = r#"<?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles>
@@ -506,6 +496,8 @@ mod tests {
         zip.write_all(b"application/epub+zip").unwrap();
         zip.start_file("META-INF/container.xml", options).unwrap();
         zip.write_all(CONTAINER_XML.as_bytes()).unwrap();
+        zip.start_file("OEBPS/content.opf", options).unwrap();
+        zip.write_all(OPF_XML.as_bytes()).unwrap();
         for (name, content) in extra_files {
             zip.start_file(*name, options).unwrap();
             zip.write_all(content.as_bytes()).unwrap();
@@ -583,7 +575,7 @@ mod tests {
         match outcome {
             ImportOutcome::Rejected { file_name, reason, .. } => {
                 assert_eq!(file_name, "notes.txt");
-                assert_eq!(reason, "unsupportedFormat");
+                assert_eq!(reason, RejectReason::UnsupportedFormat);
             }
             other => panic!("expected rejected, got {other:?}"),
         }
@@ -600,7 +592,9 @@ mod tests {
         let outcome = store.import_file(&source).unwrap();
 
         match outcome {
-            ImportOutcome::Rejected { reason, .. } => assert_eq!(reason, "invalidEpub"),
+            ImportOutcome::Rejected { reason, .. } => {
+                assert_eq!(reason, RejectReason::InvalidEpub)
+            }
             other => panic!("expected rejected, got {other:?}"),
         }
         assert!(store.list_books().unwrap().is_empty());
@@ -616,7 +610,9 @@ mod tests {
         let outcome = store.import_file(&source).unwrap();
 
         match outcome {
-            ImportOutcome::Rejected { reason, .. } => assert_eq!(reason, "drmProtected"),
+            ImportOutcome::Rejected { reason, .. } => {
+                assert_eq!(reason, RejectReason::DrmProtected)
+            }
             other => panic!("expected rejected, got {other:?}"),
         }
     }
@@ -626,16 +622,62 @@ mod tests {
         let (dir, store) = store();
         let bad = make_source(&dir, "bad.pdf", |path| fs::write(path, "junk").unwrap());
         let good = make_source(&dir, "good.pdf", |path| {
-            fs::write(path, b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n").unwrap()
+            fs::write(
+                path,
+                b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n",
+            )
+            .unwrap()
         });
 
         assert!(matches!(
             store.import_file(&bad).unwrap(),
-            ImportOutcome::Rejected { reason, .. } if reason == "invalidPdf"
+            ImportOutcome::Rejected { reason: RejectReason::InvalidPdf, .. }
         ));
         let book = imported_book(store.import_file(&good).unwrap());
         assert_eq!(book.format, "pdf");
         assert_eq!(book.title, "good");
+    }
+
+    #[test]
+    fn truncated_or_encrypted_pdf_is_rejected() {
+        let (dir, store) = store();
+        let truncated = make_source(&dir, "truncated.pdf", |path| {
+            fs::write(path, b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n").unwrap()
+        });
+        let encrypted = make_source(&dir, "encrypted.pdf", |path| {
+            fs::write(
+                path,
+                b"%PDF-1.7\ntrailer\n<< /Encrypt 5 0 R >>\n%%EOF\n",
+            )
+            .unwrap()
+        });
+
+        assert!(matches!(
+            store.import_file(&truncated).unwrap(),
+            ImportOutcome::Rejected { reason: RejectReason::InvalidPdf, .. }
+        ));
+        assert!(matches!(
+            store.import_file(&encrypted).unwrap(),
+            ImportOutcome::Rejected { reason: RejectReason::EncryptedPdf, .. }
+        ));
+    }
+
+    #[test]
+    fn epub_missing_opf_is_rejected() {
+        let (dir, store) = store();
+        let source = make_source(&dir, "missing-opf.epub", |path| {
+            let file = File::create(path).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file("META-INF/container.xml", options).unwrap();
+            zip.write_all(CONTAINER_XML.as_bytes()).unwrap();
+            zip.finish().unwrap();
+        });
+
+        assert!(matches!(
+            store.import_file(&source).unwrap(),
+            ImportOutcome::Rejected { reason: RejectReason::InvalidEpub, .. }
+        ));
     }
 
     #[test]

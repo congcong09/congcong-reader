@@ -32,7 +32,7 @@ export function ReaderLayout({
           onClick={onBack}
           className="rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900"
         >
-          ← 书架
+          ← 书库
         </button>
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={title}>
           {title}
@@ -59,6 +59,39 @@ export function ReaderLayout({
         )}
         <main className="relative min-h-0 min-w-0 flex-1">{children}</main>
       </div>
+    </div>
+  );
+}
+
+interface ReaderStatusOverlayProps {
+  status: "loading" | "error";
+  error?: string | null;
+  onBack: () => void;
+}
+
+export function ReaderStatusOverlay({
+  status,
+  error,
+  onBack,
+}: ReaderStatusOverlayProps) {
+  if (status === "loading") {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center bg-stone-100 text-sm text-stone-500">
+        正在打开…
+      </div>
+    );
+  }
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-stone-100 px-6 text-center">
+      <p className="text-base font-medium text-stone-800">无法打开这本书</p>
+      <p className="max-w-md text-sm text-stone-500">{error}</p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
+      >
+        返回书库
+      </button>
     </div>
   );
 }
