@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ECFAD9"/>
+      <stop offset="0.55" stop-color="#CFF1A4"/>
+      <stop offset="1" stop-color="#A7DE74"/>
+    </linearGradient>
+    <linearGradient id="stalk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DDF4B5"/>
+      <stop offset="0.28" stop-color="#F6FCE8"/>
+      <stop offset="0.62" stop-color="#FFFDF5"/>
+      <stop offset="1" stop-color="#F5F8E6"/>
+    </linearGradient>
+    <linearGradient id="leafOuterLeft" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3C9F3C"/>
+      <stop offset="1" stop-color="#8EDB5B"/>
+    </linearGradient>
+    <linearGradient id="leafInnerLeft" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2C872F"/>
+      <stop offset="1" stop-color="#6FCC4B"/>
+    </linearGradient>
+    <linearGradient id="leafCenter" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#287C2D"/>
+      <stop offset="1" stop-color="#63C548"/>
+    </linearGradient>
+    <linearGradient id="leafInnerRight" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2C872F"/>
+      <stop offset="1" stop-color="#72CE4D"/>
+    </linearGradient>
+    <linearGradient id="leafOuterRight" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3C9F3C"/>
+      <stop offset="1" stop-color="#92DE5E"/>
+    </linearGradient>
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#245B21" flood-opacity="0.24"/>
+    </filter>
+  </defs>
+
+  <!-- App icon squircle -->
+  <rect x="36" y="36" width="952" height="952" rx="214" fill="url(#bg)" filter="url(#dropShadow)"/>
+  <rect x="36" y="36" width="952" height="952" rx="214" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="5"/>
+
+  <!-- Soft backdrop -->
+  <circle cx="512" cy="548" r="332" fill="#FFFFFF" opacity="0.22"/>
+  <circle cx="212" cy="230" r="18" fill="#FFFFFF" opacity="0.45"/>
+  <circle cx="822" cy="316" r="24" fill="#FFFFFF" opacity="0.35"/>
+  <circle cx="790" cy="748" r="14" fill="#FFFFFF" opacity="0.4"/>
+  <ellipse cx="512" cy="868" rx="190" ry="28" fill="#2D6A22" opacity="0.14"/>
+
+  <!-- Leaves -->
+  <g stroke="#1D5A2B" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Far left leaf -->
+    <path d="M 468 530 C 398 472 312 372 246 236 C 338 294 436 374 534 506 Z" fill="url(#leafOuterLeft)"/>
+    <path d="M 456 500 C 396 438 330 350 278 264" fill="none" stroke="#D9F8B0" stroke-width="9" opacity="0.55"/>
+
+    <!-- Inner left leaf -->
+    <path d="M 480 520 C 428 424 382 300 368 146 C 438 264 492 398 538 502 Z" fill="url(#leafInnerLeft)"/>
+    <path d="M 490 488 C 450 382 410 282 386 188" fill="none" stroke="#D9F8B0" stroke-width="9" opacity="0.55"/>
+
+    <!-- Center leaf -->
+    <path d="M 474 516 C 482 408 494 246 520 104 C 552 244 566 404 552 518 Z" fill="url(#leafCenter)"/>
+    <path d="M 512 486 C 511 378 513 256 520 144" fill="none" stroke="#D9F8B0" stroke-width="10" opacity="0.55"/>
+
+    <!-- Inner right leaf -->
+    <path d="M 518 510 C 560 398 624 276 704 166 C 664 304 604 444 558 528 Z" fill="url(#leafInnerRight)"/>
+    <path d="M 532 486 C 574 382 630 286 678 198" fill="none" stroke="#D9F8B0" stroke-width="9" opacity="0.55"/>
+
+    <!-- Far right leaf -->
+    <path d="M 526 518 C 610 420 724 328 818 258 C 766 356 674 466 562 544 Z" fill="url(#leafOuterRight)"/>
+    <path d="M 544 500 C 620 424 710 350 786 286" fill="none" stroke="#D9F8B0" stroke-width="9" opacity="0.55"/>
+  </g>
+
+  <!-- Arms behind stalk -->
+  <g stroke="#1D5A2B" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 452 704 C 406 700 364 682 332 654" fill="none" stroke-width="46"/>
+    <path d="M 452 704 C 406 700 364 682 332 654" fill="none" stroke="#F5F8E1" stroke-width="22"/>
+    <circle cx="322" cy="644" r="28" fill="#F5F8E1"/>
+
+    <path d="M 572 700 C 618 692 660 664 688 632" fill="none" stroke-width="46"/>
+    <path d="M 572 700 C 618 692 660 664 688 632" fill="none" stroke="#F5F8E1" stroke-width="22"/>
+    <circle cx="696" cy="620" r="28" fill="#F5F8E1"/>
+  </g>
+
+  <!-- Scallion stalk -->
+  <path d="M 412 820 C 412 876 458 902 512 902 C 566 902 612 876 612 820 C 612 758 594 688 586 608 C 580 538 560 468 512 468 C 464 468 444 538 438 608 C 430 688 412 758 412 820 Z" fill="url(#stalk)" stroke="#1D5A2B" stroke-width="15" stroke-linejoin="round"/>
+
+  <!-- Stalk shading and highlights -->
+  <path d="M 456 610 C 452 680 442 744 440 810" fill="none" stroke="#D6E9B2" stroke-width="15" stroke-linecap="round" opacity="0.65"/>
+  <path d="M 572 608 C 578 676 590 748 590 812" fill="none" stroke="#D6E9B2" stroke-width="12" stroke-linecap="round" opacity="0.5"/>
+  <path d="M 492 520 C 494 560 496 592 498 628" fill="none" stroke="#BFE58C" stroke-width="12" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- Cute face -->
+  <g>
+    <ellipse cx="438" cy="718" rx="19" ry="15" fill="#FF9BAE" opacity="0.7"/>
+    <ellipse cx="586" cy="718" rx="19" ry="15" fill="#FF9BAE" opacity="0.7"/>
+
+    <ellipse cx="476" cy="682" rx="14" ry="19" fill="#1D4C2A"/>
+    <ellipse cx="548" cy="682" rx="14" ry="19" fill="#1D4C2A"/>
+    <circle cx="471" cy="675" r="5.5" fill="#FFFFFF"/>
+    <circle cx="543" cy="675" r="5.5" fill="#FFFFFF"/>
+
+    <path d="M 486 730 Q 512 758 538 730" fill="none" stroke="#1D4C2A" stroke-width="13" stroke-linecap="round"/>
+  </g>
+</svg>
