@@ -1,0 +1,23 @@
+{
+  "app": {
+    "security": {
+      "assetProtocol": {
+        "scope": [
+          "$APPLOCALDATA/library/**/*",
+          "$APPLOCALDATA/covers/**/*"
+        ]
+      }
+    }
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

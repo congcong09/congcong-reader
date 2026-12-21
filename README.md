@@ -1,6 +1,6 @@
 # 葱葱阅读
 
-一个本地优先的 macOS 桌面电子书阅读器，用于个人管理并阅读本地 EPUB、PDF 与 TXT 文件。无账号、无云端同步，书库、文件副本与阅读进度全部保存在本机。
+一个本地优先的 macOS 与 Windows 桌面电子书阅读器，用于个人管理并阅读本地 EPUB、PDF 与 TXT 文件。无账号、无云端同步，书库、文件副本与阅读进度全部保存在本机。
 
 ## 功能
 
@@ -18,10 +18,14 @@
 - EPUB 渲染：`foliate-js`（vendored 在 `src/vendor/foliate-js`）
 - PDF 渲染：`pdfjs-dist`
 - 本地存储：SQLite（`rusqlite`）保存书籍元数据与阅读进度，文件副本保存在应用数据目录
+- 平台渲染：macOS 使用 WKWebView，Windows 使用 WebView2
 
 ## 开发
 
-环境要求：macOS、Node.js、Rust 工具链，以及 Tauri 所需的系统依赖。
+环境要求：
+
+- macOS：Xcode Command Line Tools、Node.js LTS、Rust 工具链
+- Windows 10 1803+ / Windows 11（x64）：Microsoft C++ Build Tools（Desktop development with C++）、WebView2、Node.js LTS、Rust MSVC 工具链
 
 安装依赖并启动开发模式：
 
@@ -39,15 +43,25 @@ npm run build
 cd src-tauri && cargo test
 ```
 
-构建 macOS `.app`：
+## 构建
+
+macOS 应用与 DMG：
 
 ```bash
-npm run tauri build
+npx tauri build --bundles app dmg
 ```
+
+Windows NSIS 安装包（需在 Windows 上构建）：
+
+```bash
+npx tauri build --bundles nsis
+```
+
+Windows 安装包为当前用户安装，不需要管理员权限；缺少 WebView2 时会使用安装包内置的 bootstrapper 联网安装。安装包暂未做代码签名，首次运行时可能出现 SmartScreen 提示。
 
 ## 本地数据
 
-应用数据保存在：
+macOS：
 
 ```text
 ~/Library/Application Support/com.congcong.reader/
@@ -56,12 +70,24 @@ npm run tauri build
 └── library.db    # 书籍元数据与阅读进度
 ```
 
+Windows：
+
+```text
+%LOCALAPPDATA%\com.congcong.reader\
+├── library\      # 导入时复制进书库的书籍文件
+├── covers\       # 提取或生成的封面图片
+└── library.db    # 书籍元数据与阅读进度
+```
+
+两个平台的书库和阅读进度互相独立，不做同步。
+
 ## 项目结构
 
 ```text
 src/                  # React 前端、阅读器组件与工具函数
 src/vendor/foliate-js # vendored EPUB 渲染引擎
 src-tauri/            # Tauri 配置与 Rust 后端（文件校验、书库、SQLite）
+src-tauri/tauri.windows.conf.json # Windows 平台配置
 docs/adr/             # 架构决策记录
 GLOSSARY.md           # 领域术语表
 ```
@@ -70,3 +96,4 @@ GLOSSARY.md           # 领域术语表
 
 - [GLOSSARY.md](GLOSSARY.md)：项目术语约定
 - [docs/adr/0001-tauri-webview-rendering.md](docs/adr/0001-tauri-webview-rendering.md)：渲染方案决策
+- [docs/adr/0002-windows-support.md](docs/adr/0002-windows-support.md)：Windows 支持决策

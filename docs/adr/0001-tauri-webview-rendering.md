@@ -1,6 +1,8 @@
 # macOS 单平台应用采用 Tauri + WebView 渲染
 
-葱葱阅读只面向 macOS，但选择 Tauri（Rust 后端 + WebView 前端）而不是原生 SwiftUI。渲染交给 WebView 里的 foliate-js（EPUB）和 pdf.js（PDF），因此 UI 与渲染栈统一在前端技术栈内，Rust 侧只负责文件、书库和数据库。这个选择难回退：打包、渲染与数据层都建立在其上。
+> 平台范围已由 [ADR-0002](0002-windows-support.md) 扩展到 Windows；Tauri + WebView 的渲染选型仍然有效。
+
+当时葱葱阅读只面向 macOS，因此选择 Tauri（Rust 后端 + WebView 前端）而不是原生 SwiftUI。渲染交给 WebView 里的 foliate-js（EPUB）和 pdf.js（PDF），因此 UI 与渲染栈统一在前端技术栈内，Rust 侧只负责文件、书库和数据库。这个选择难回退：打包、渲染与数据层都建立在其上。
 
 ## Considered Options
 
