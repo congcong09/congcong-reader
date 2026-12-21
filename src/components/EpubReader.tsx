@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readBookBytes } from "../lib/api";
 import { ebookFileFromBytes } from "../lib/bytes";
+import { normalizeHardWrappedParagraphs } from "../lib/reflow";
 import {
   clampFraction,
   parseProgress,
@@ -39,7 +40,7 @@ interface FoliateViewElement extends HTMLElement {
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
   close(): void;
-  book?: { toc?: FoliateTocItem[] };
+  book?: { toc?: FoliateTocItem[]; transformTarget?: EventTarget };
   renderer?: HTMLElement & { setStyles?(styles: string): void };
 }
 
@@ -68,12 +69,33 @@ function epubStyles(fontSize: number): string {
 
 function configurePaginator(view: FoliateViewElement) {
   const renderer = view.renderer;
-  if (!renderer?.setAttribute) return;
-  renderer.setAttribute("max-column-count", "1");
-  renderer.setAttribute("max-inline-size", "4000px");
-  renderer.setAttribute("max-block-size", "4000px");
-  renderer.setAttribute("gap", "4%");
-  renderer.setAttribute("margin", "32px");
+  if (!renderer?.style) return;
+  // Set the custom properties on the paginator host itself. Setting the
+  // `max-column-count` attribute only updates `--_max-column-count` on the
+  // inner element, while `--_max-column-count-spread` / `--_max-width` are
+  // derived from the host's values, so attributes alone leave the default
+  // 720px / 2-column limit in place.
+  renderer.style.setProperty("--_max-column-count", "1");
+  renderer.style.setProperty("--_max-inline-size", "4000px");
+  renderer.style.setProperty("--_max-block-size", "4000px");
+  renderer.style.setProperty("--_gap", "2%");
+  renderer.style.setProperty("--_margin", "24px");
+}
+
+function attachReflow(view: FoliateViewElement): () => void {
+  const target = view.book?.transformTarget;
+  if (!target) return () => {};
+  const onData = (event: Event) => {
+    const detail = (
+      event as CustomEvent<{ data: unknown; type?: string }>
+    ).detail;
+    if (!detail || !/xhtml|html/i.test(detail.type ?? "")) return;
+    detail.data = Promise.resolve(detail.data).then((data) =>
+      typeof data === "string" ? normalizeHardWrappedParagraphs(data) : data,
+    );
+  };
+  target.addEventListener("data", onData);
+  return () => target.removeEventListener("data", onData);
 }
 
 function normalizeFoliateToc(items: FoliateTocItem[]): TocEntry[] {
@@ -111,6 +133,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
     let cancelled = false;
     let view: FoliateViewElement | null = null;
     let keyHandler: ((event: KeyboardEvent) => void) | null = null;
+    let detachReflow: (() => void) | null = null;
 
     const handleKey = (event: KeyboardEvent) => {
       if (!view || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -144,6 +167,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
         await element.open(file);
         if (cancelled) return;
         configurePaginator(element);
+        detachReflow = attachReflow(element);
         element.renderer?.setStyles?.(epubStyles(fontSizeRef.current));
         setToc(normalizeFoliateToc(element.book?.toc ?? []));
 
@@ -198,6 +222,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
     return () => {
       cancelled = true;
       if (keyHandler) window.removeEventListener("keydown", keyHandler);
+      detachReflow?.();
       view?.close();
       view?.remove();
       viewRef.current = null;
