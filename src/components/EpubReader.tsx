@@ -40,7 +40,7 @@ interface FoliateViewElement extends HTMLElement {
   goRight(): Promise<void>;
   close(): void;
   book?: { toc?: FoliateTocItem[] };
-  renderer?: { setStyles?(styles: string): void };
+  renderer?: HTMLElement & { setStyles?(styles: string): void };
 }
 
 const MIN_FONT = 80;
@@ -50,11 +50,30 @@ const FONT_STEP = 10;
 function epubStyles(fontSize: number): string {
   return `
     @namespace epub "http://www.idpf.org/2007/ops";
-    html { font-size: ${fontSize}% !important; }
+    html {
+      font-size: ${fontSize}% !important;
+      line-break: strict;
+      word-break: normal;
+    }
     body { line-height: 1.7; }
-    p, li, blockquote, dd { line-height: 1.7; }
+    p, li, blockquote, dd {
+      line-height: 1.7;
+      text-align: justify !important;
+      word-break: normal !important;
+      line-break: strict !important;
+    }
     pre { white-space: pre-wrap !important; }
   `;
+}
+
+function configurePaginator(view: FoliateViewElement) {
+  const renderer = view.renderer;
+  if (!renderer?.setAttribute) return;
+  renderer.setAttribute("max-column-count", "1");
+  renderer.setAttribute("max-inline-size", "4000px");
+  renderer.setAttribute("max-block-size", "4000px");
+  renderer.setAttribute("gap", "4%");
+  renderer.setAttribute("margin", "32px");
 }
 
 function normalizeFoliateToc(items: FoliateTocItem[]): TocEntry[] {
@@ -124,6 +143,7 @@ export function EpubReader({ book, onBack }: EpubReaderProps) {
 
         await element.open(file);
         if (cancelled) return;
+        configurePaginator(element);
         element.renderer?.setStyles?.(epubStyles(fontSizeRef.current));
         setToc(normalizeFoliateToc(element.book?.toc ?? []));
 
