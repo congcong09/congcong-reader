@@ -1,5 +1,9 @@
 # congcong_reader
 
+## Git workflow
+
+Development happens on the `dev` branch. Commit and push changes to `dev`; keep `main` as the stable branch.
+
 ## Agent skills
 
 ### Issue tracker
